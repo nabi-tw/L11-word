@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>L11 単語フラッシュカード</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+  background: #f7f5f0;
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 1.5rem 1rem;
+}
+.app { width: 100%; max-width: 420px; }
+.header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.title { font-size: 17px; font-weight: 600; color: #1a1a1a; letter-spacing: 0.05em; }
+.counter { font-size: 13px; color: #888; background: #fff; border: 1px solid #e0ddd6; border-radius: 20px; padding: 4px 12px; }
+.progress-wrap { background: #e0ddd6; border-radius: 4px; height: 4px; margin-bottom: 1.25rem; overflow: hidden; }
+.progress-bar { height: 100%; background: #2d2d2d; border-radius: 4px; transition: width 0.4s; }
+
+.card-wrap { perspective: 1000px; margin-bottom: 1rem; cursor: pointer; }
+.card-inner {
+  position: relative; width: 100%; height: 300px;
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.4,0,0.2,1);
+}
+.card-wrap.flipped .card-inner { transform: rotateY(180deg); }
+.card-front, .card-back {
+  position: absolute; inset: 0;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  border-radius: 16px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 1.5rem; border: 1px solid #e0ddd6;
+}
+.card-front { background: #fff; }
+.card-back { background: #2d2d2d; transform: rotateY(180deg); }
+
+.card-emoji { font-size: 72px; line-height: 1; margin-bottom: 1rem; }
+.card-emoji-back { font-size: 40px; margin-bottom: 0.75rem; opacity: 0.4; }
+.card-meaning { font-size: 26px; font-weight: 600; color: #1a1a1a; margin-bottom: 0.5rem; line-height: 1.4; text-align: center; }
+.card-hint { font-size: 13px; color: #bbb; letter-spacing: 0.05em; margin-top: 0.5rem; }
+.card-word { font-size: 34px; font-weight: 600; color: #fff; margin-bottom: 0.4rem; letter-spacing: 0.1em; }
+.card-reading { font-size: 15px; color: #aaa; margin-bottom: 0.4rem; }
+.card-meaning-back { font-size: 14px; color: #888; }
+
+.tap-hint { text-align: center; font-size: 12px; color: #bbb; margin-bottom: 1rem; }
+.btn-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 0.75rem; }
+.btn {
+  padding: 12px 6px; border-radius: 10px; font-size: 13px;
+  font-family: inherit; font-weight: 600; cursor: pointer; border: none;
+  transition: transform 0.1s; letter-spacing: 0.03em;
+}
+.btn:active { transform: scale(0.97); }
+.btn-ng { background: #fdecea; color: #c62828; }
+.btn-ok { background: #e6f4ea; color: #2e7d32; }
+.btn-skip { background: #f0ede6; color: #888; }
+
+.result { background: #fff; border: 1px solid #e0ddd6; border-radius: 16px; padding: 2.5rem 1.5rem; text-align: center; }
+.result-icon { font-size: 52px; margin-bottom: 1rem; }
+.result-score { font-size: 48px; font-weight: 700; color: #1a1a1a; margin-bottom: 0.5rem; }
+.result-msg { font-size: 14px; color: #666; margin-bottom: 1.75rem; line-height: 1.7; white-space: pre-line; }
+.result-details { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 1.5rem; }
+.result-stat { background: #f7f5f0; border-radius: 10px; padding: 12px; font-size: 13px; color: #666; }
+.result-stat span { display: block; font-size: 22px; font-weight: 700; color: #1a1a1a; margin-bottom: 2px; }
+.retry-btn {
+  width: 100%; padding: 14px; background: #2d2d2d; border: none;
+  border-radius: 10px; font-size: 15px; font-family: inherit;
+  color: #fff; cursor: pointer; font-weight: 600;
+}
+.retry-btn:hover { background: #444; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <span class="title">L11 単語カード</span>
+    <span class="counter" id="counter">1 / 21</span>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-bar" id="progress" style="width:0%"></div>
+  </div>
+  <div id="quiz-area"></div>
+  <div id="result-area" class="hidden"></div>
+</div>
+
+<script>
+const WORDS = [
+  { word: 'りんご',         reading: '',         meaning: '蘋果',           emoji: '🍎' },
+  { word: 'みかん',         reading: '',         meaning: '橘子',           emoji: '🍊' },
+  { word: 'サンドイッチ',   reading: '',         meaning: '三明治',         emoji: '🥪' },
+  { word: 'カレー',         reading: '',         meaning: '咖哩（飯）',     emoji: '🍛' },
+  { word: 'アイスクリーム', reading: '',         meaning: '冰淇淋',         emoji: '🍦' },
+  { word: 'きって',         reading: '切手',     meaning: '郵票',           emoji: '📮' },
+  { word: 'はがき',         reading: '',         meaning: '明信片',         emoji: '📬' },
+  { word: 'ふうとう',       reading: '封筒',     meaning: '信封',           emoji: '✉️'  },
+  { word: 'りょうしん',     reading: '両親',     meaning: '父母・雙親',     emoji: '👨‍👩‍👦' },
+  { word: 'きょうだい',     reading: '兄弟',     meaning: '兄弟姊妹',       emoji: '👫' },
+  { word: 'あに',           reading: '兄',       meaning: '哥哥（自分の）', emoji: '👦' },
+  { word: 'おにいさん',     reading: 'お兄さん', meaning: '哥哥（他人の）', emoji: '🧑' },
+  { word: 'あね',           reading: '姉',       meaning: '姊姊（自分の）', emoji: '👧' },
+  { word: 'おねえさん',     reading: 'お姉さん', meaning: '姊姊（他人の）', emoji: '👩' },
+  { word: 'おとうと',       reading: '弟',       meaning: '弟弟（自分の）', emoji: '👦' },
+  { word: 'おとうとさん',   reading: '弟さん',   meaning: '弟弟（他人の）', emoji: '🧒' },
+  { word: 'いもうと',       reading: '妹',       meaning: '妹妹（自分の）', emoji: '👧' },
+  { word: 'いもうとさん',   reading: '妹さん',   meaning: '妹妹（他人の）', emoji: '🧒' },
+  { word: 'がいこく',       reading: '外国',     meaning: '外國',           emoji: '🌍' },
+  { word: 'りゅうがくせい', reading: '留学生',   meaning: '留學生',         emoji: '🎓' },
+  { word: 'クラス',         reading: '',         meaning: '班級',           emoji: '🏫' },
+];
+
+let deck = [], current = 0, okCount = 0, ngCount = 0, isFlipped = false;
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function start() {
+  deck = shuffle(WORDS);
+  current = 0; okCount = 0; ngCount = 0;
+  document.getElementById('result-area').classList.add('hidden');
+  document.getElementById('quiz-area').innerHTML = '';
+  renderCard();
+}
+
+function updateProgress() {
+  document.getElementById('progress').style.width = (current / deck.length * 100) + '%';
+  document.getElementById('counter').textContent = (current + 1) + ' / ' + deck.length;
+}
+
+function renderCard() {
+  if (current >= deck.length) { showResult(); return; }
+  isFlipped = false;
+  const w = deck[current];
+  updateProgress();
+
+  document.getElementById('quiz-area').innerHTML =
+    '<div class="card-wrap" id="card" onclick="flipCard()">' +
+      '<div class="card-inner">' +
+        '<div class="card-front">' +
+          '<div class="card-emoji">' + w.emoji + '</div>' +
+          '<div class="card-meaning">' + w.meaning + '</div>' +
+          '<div class="card-hint">タップして日本語を確認</div>' +
+        '</div>' +
+        '<div class="card-back">' +
+          '<div class="card-emoji-back">' + w.emoji + '</div>' +
+          '<div class="card-word">' + w.word + '</div>' +
+          (w.reading ? '<div class="card-reading">' + w.reading + '</div>' : '') +
+          '<div class="card-meaning-back">' + w.meaning + '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="tap-hint">カードをタップして日本語を見る</div>' +
+    '<div class="btn-row" id="btns" style="opacity:0;pointer-events:none">' +
+      '<button class="btn btn-ng" onclick="judge(false)">😓 もう一度</button>' +
+      '<button class="btn btn-ok" onclick="judge(true)">😊 わかった</button>' +
+      '<button class="btn btn-skip" onclick="judge(null)">→ スキップ</button>' +
+    '</div>';
+}
+
+function flipCard() {
+  if (isFlipped) return;
+  isFlipped = true;
+  document.getElementById('card').classList.add('flipped');
+  const btns = document.getElementById('btns');
+  btns.style.opacity = '1';
+  btns.style.pointerEvents = 'auto';
+}
+
+function judge(result) {
+  if (result === true) okCount++;
+  if (result === false) ngCount++;
+  current++;
+  renderCard();
+}
+
+function showResult() {
+  document.getElementById('progress').style.width = '100%';
+  document.getElementById('counter').textContent = deck.length + ' / ' + deck.length;
+  document.getElementById('quiz-area').innerHTML = '';
+  const total = okCount + ngCount;
+  const pct = total > 0 ? Math.round(okCount / total * 100) : 0;
+  let icon = '🎉', msg = '全部わかりましたね！すばらしい！';
+  if (pct < 50)       { icon = '😅'; msg = 'もう一度チャレンジしよう！\nくり返し練習が大切です。'; }
+  else if (pct < 80)  { icon = '👍'; msg = 'よくできました！\nもう少しで完璧！'; }
+  else if (pct < 100) { icon = '🌟'; msg = 'とても上手です！\nあと少しで満点！'; }
+
+  const ra = document.getElementById('result-area');
+  ra.classList.remove('hidden');
+  ra.innerHTML =
+    '<div class="result">' +
+      '<div class="result-icon">' + icon + '</div>' +
+      '<div class="result-score">' + pct + '%</div>' +
+      '<div class="result-msg">' + msg + '</div>' +
+      '<div class="result-details">' +
+        '<div class="result-stat"><span>' + okCount + '</span>わかった</div>' +
+        '<div class="result-stat"><span>' + ngCount + '</span>もう一度</div>' +
+      '</div>' +
+      '<button class="retry-btn" onclick="start()">もう一度チャレンジ</button>' +
+    '</div>';
+}
+
+start();
+</script>
+</body>
+</html>
